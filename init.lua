@@ -2,6 +2,7 @@
 require("config.settings")
 require("config.theme")
 require("config.keymaps")
+require("config.paging")
 require("config.music.filetypes")
 require("config.music.keymaps")
 
@@ -57,6 +58,15 @@ vim.api.nvim_create_autocmd({ "FileType", "VimEnter" }, {
 })
 
 require("vim._core.ui2").enable({ enable = true })
+
+if vim.env.TMUX then
+  vim.api.nvim_create_autocmd("VimLeavePre", {
+    group = vim.api.nvim_create_augroup("TmuxResurrectSession", { clear = true }),
+    callback = function()
+      vim.cmd("silent! mksession! " .. vim.fn.fnameescape(vim.fn.getcwd() .. "/Session.vim"))
+    end,
+  })
+end
 
 vim.keymap.set({ "c", "t" }, "<D-BS>", "<C-w>")
 vim.keymap.set({ "c", "t" }, "<M-BS>", "<C-u>")

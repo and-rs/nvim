@@ -53,8 +53,79 @@ vim.api.nvim_create_autocmd({ "VimEnter", "ColorScheme" }, {
 })
 
 local side_border = "🮇"
-local dim_side_border = "%#Border#" .. side_border .. "%#None# "
 local bottom_border = "▔"
+
+local function eob_format(width, active)
+  return "%#(%#"
+    .. (active and "EobBarActive" or "EobBar")
+    .. "#"
+    .. string.rep(bottom_border, 2 + width + 1)
+    .. "%#) "
+end
+
+local function formats(width)
+  local prefix = "%s%#(%" .. width .. "(%#"
+  return {
+    width = width,
+    -- The number highlight must precede %= so the group's padding shares it.
+    normal = prefix .. "LineNr#%=",
+    cursor = prefix .. "CursorLineNr#%=",
+    normal_end = "%)%#Border#" .. side_border .. "%#) ",
+    cursor_end = "%)%#CursorLineNr#" .. side_border .. "%#) ",
+    visual_end = "%)%#CursorLineNr#" .. side_border .. "%#)%#Normal# ",
+    wrapped = "%#(%#LineNr#%="
+      .. string.rep(" ", width - 1)
+      .. "↳%#Border#"
+      .. side_border
+      .. "%#) ",
+    eob = eob_format(width, false),
+  }
+end
+
+local default_formats = formats(4)
+local window_formats = {}
+
+local function refresh_eob()
+  local cur = vim.api.nvim_get_current_win()
+  for win, f in pairs(window_formats) do
+    if vim.api.nvim_win_is_valid(win) then
+      local buf = vim.api.nvim_win_get_buf(win)
+      local active = win == cur
+        and vim.api.nvim_win_get_cursor(win)[1] == vim.api.nvim_buf_line_count(buf)
+      local eob = eob_format(f.width, active)
+      if eob ~= f.eob then
+        f.eob = eob
+      end
+    end
+  end
+end
+
+local function number_width(buf)
+  return math.max(4, #tostring(vim.api.nvim_buf_line_count(buf)))
+end
+
+local function render()
+  local f = window_formats[vim.g.statusline_winid] or default_formats
+  local virtnum = vim.v.virtnum
+  if virtnum < 0 then
+    return f.eob
+  end
+  if virtnum > 0 then
+    return f.wrapped
+  end
+  local number = vim.v.lnum
+  if vim.v.relnum == 0 then
+    local mode = vim.fn.mode()
+    if mode == "v" or mode == "V" or mode == "\22" then
+      return f.cursor .. number .. f.visual_end
+    end
+    return f.cursor .. number .. f.cursor_end
+  end
+  return f.normal .. number .. f.normal_end
+end
+
+_G.StatusColumnRender = render
+local statuscolumn_expr = "%!v:lua.StatusColumnRender()"
 
 local function update_eob_bar(buf)
   if not vim.api.nvim_buf_is_valid(buf) then
@@ -70,54 +141,65 @@ local function update_eob_bar(buf)
   })
 end
 
-local function render_normal_statuscolumn()
-  local win = vim.g.statusline_winid
-  local line_number = vim.v.lnum
-  local line_count = vim.api.nvim_buf_line_count(vim.api.nvim_win_get_buf(win))
-  local width = math.max(4, #tostring(line_count))
+local function set_formats(win, buf)
+  window_formats[win] = formats(number_width(buf))
+  -- Re-setting the option triggers statuscolumn width shrink/grow.
+  vim.api.nvim_set_option_value("statuscolumn", statuscolumn_expr, { win = win })
+end
 
-  if vim.v.virtnum < 0 then
-    local on_last_line = line_number == line_count
-      and line_number == vim.api.nvim_win_get_cursor(win)[1]
-    local highlight = on_last_line and "EobBarActive" or "EobBar"
-    return "%#" .. highlight .. "#" .. string.rep(bottom_border, 2 + width + 1) .. "%#None# "
+local function clear_statuscolumn(win)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local is_cmdwin = vim.api.nvim_buf_get_name(buf):find("%[Command Line%]$") ~= nil
+  vim.api.nvim_set_option_value("number", false, { win = win })
+  vim.api.nvim_set_option_value("signcolumn", "no", { win = win })
+  if not is_cmdwin then
+    vim.api.nvim_set_option_value("statuscolumn", "", { win = win })
   end
-  if vim.v.virtnum > 0 then
-    return "%#LineNr#%=" .. string.rep(" ", width - 1) .. "↳" .. dim_side_border
-  end
-
-  local highlight, border = "LineNr", dim_side_border
-  if vim.v.relnum == 0 then
-    local mode = vim.fn.mode()
-    local visual = mode == "v" or mode == "V" or mode == "\22"
-    highlight, border = "CursorLineNr", side_border .. (visual and "%#Normal# " or " ")
-  end
-  return "%s%=%#" .. highlight .. "#" .. string.format("%" .. width .. "d", line_number) .. border
+  vim.api.nvim_set_option_value("relativenumber", false, { win = win })
+  window_formats[win] = nil
 end
 
 local function is_edit_window(buf, win)
-  return vim.fn.win_gettype(win) == "" and not vim.wo[win].diff and vim.bo[buf].buftype == ""
+  if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_win_is_valid(win) then
+    return false
+  end
+  if vim.fn.win_gettype(win) ~= "" then
+    return false
+  end
+  if vim.api.nvim_win_get_config(win).relative ~= "" then
+    return false
+  end
+  if vim.wo[win].diff or vim.wo[win].previewwindow then
+    return false
+  end
+  if vim.bo[buf].buftype ~= "" then
+    return false
+  end
+  return true
 end
 
 vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "FileType", "WinEnter" }, {
   group = statuscolumn_group,
   callback = function(event)
     local buf = event.buf
-    local win = vim.api.nvim_get_current_win()
-    local edit = is_edit_window(buf, win)
-    local opts = { win = win }
+    local win = event.win
 
-    vim.api.nvim_set_option_value("number", edit, opts)
-    vim.api.nvim_set_option_value("relativenumber", edit, opts)
-    vim.api.nvim_set_option_value("signcolumn", edit and "yes:1" or "no", opts)
-    vim.api.nvim_set_option_value(
-      "statuscolumn",
-      edit and "%!v:lua.require('config.statuscolumn').render_normal_statuscolumn()" or "",
-      opts
-    )
-    if edit then
-      update_eob_bar(buf)
+    if vim.fn.win_gettype(win) == "command" then
+      return
     end
+
+    if not is_edit_window(buf, win) then
+      clear_statuscolumn(win)
+      refresh_eob()
+      return
+    end
+
+    vim.api.nvim_set_option_value("number", true, { win = win })
+    vim.api.nvim_set_option_value("relativenumber", true, { win = win })
+    vim.api.nvim_set_option_value("signcolumn", "yes:1", { win = win })
+    set_formats(win, buf)
+    update_eob_bar(buf)
+    refresh_eob()
   end,
 })
 
@@ -125,9 +207,18 @@ vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
   group = statuscolumn_group,
   callback = function(event)
     update_eob_bar(event.buf)
+    local width = number_width(event.buf)
+    for _, win in ipairs(vim.api.nvim_list_wins()) do
+      local f = window_formats[win]
+      if f and f.width ~= width and vim.api.nvim_win_get_buf(win) == event.buf then
+        set_formats(win, event.buf)
+      end
+    end
+    refresh_eob()
   end,
 })
 
-return {
-  render_normal_statuscolumn = render_normal_statuscolumn,
-}
+vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
+  group = statuscolumn_group,
+  callback = refresh_eob,
+})

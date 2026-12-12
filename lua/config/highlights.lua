@@ -160,10 +160,10 @@ vim.api.nvim_create_autocmd("OptionSet", {
   callback = apply,
 })
 
-vim.api.nvim_create_autocmd("TextYankPost", {
+vim.api.nvim_create_autocmd({ "TextYankPost", "TextPutPost" }, {
   group = color.augroup,
   callback = function()
-    vim.highlight.on_yank({
+    vim.hl.hl_op({
       higroup = theme.sourced and "YankHighlight" or "IncSearch",
     })
   end,

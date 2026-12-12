@@ -6,6 +6,7 @@ vim.opt.winborder = "rounded"
 vim.opt.guicursor = vim.opt.guicursor + "t:block-blinkon0"
 
 vim.opt.scrolloff = 999
+vim.o.scrolloffpad = 999
 vim.opt.sidescrolloff = 20
 
 -- no folds in diff
@@ -19,8 +20,6 @@ vim.opt.wrap = false
 vim.opt.breakat = " "
 vim.opt.linebreak = true
 
--- remove eof character
-vim.opt.fillchars = { eob = "·" }
 vim.opt.signcolumn = "yes"
 
 -- Save undo history
@@ -61,6 +60,7 @@ vim.opt.splitbelow = true
 -- tab cannot be less than 2
 vim.opt.list = true
 
+vim.opt.fillchars = { eob = " " }
 vim.opt.listchars = {
   tab = "» ",
   trail = "·",
@@ -72,6 +72,6 @@ vim.opt.listchars = {
 
 -- per project shada
 local shada_dir = vim.fn.stdpath("state") .. "/shada/"
-vim.fn.mkdir(shada_dir, "p")
+vim.fs.mkdir(shada_dir, { parents = true })
 local project_id = vim.fn.sha256(vim.fn.getcwd()):sub(1, 8)
 vim.opt.shadafile = shada_dir .. project_id .. ".shada"

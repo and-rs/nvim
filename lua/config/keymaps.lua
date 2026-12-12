@@ -1,7 +1,24 @@
 local map = require("config.map").set
 
--- repeat last macro, dropped in favor of multiple cursors
--- map("n", "Q", "@@", "Repeat last macro")
+map("n", "<leader>uc", function()
+  local ns = vim.api.nvim_create_namespace("nvim.multicursor")
+  vim.api.nvim_buf_clear_namespace(0, ns, 0, -1)
+end, "Clear multiple cursors")
+
+map("n", "<leader>uP", function()
+  vim.ui.input({ prompt = "Update plugin: " }, function(name)
+    if name and name ~= "" then
+      vim.cmd.packupdate({ args = { name } })
+    end
+  end)
+end, "Update one plugin")
+
+map({ "n", "x" }, "<leader>us", function()
+  vim.treesitter.select("parent", vim.v.count1)
+end, "Select parent syntax node")
+map("x", "<leader>uS", function()
+  vim.treesitter.select("child", vim.v.count1)
+end, "Select child syntax node")
 
 map("n", "<leader>R", "<cmd>restart<CR>", "Restart Neovim UI")
 
