@@ -23,7 +23,7 @@ local function half_page_down()
   end
 
   vim.fn.winrestview({ topline = math.max(1, cursor[1] - math.floor(height / 2)) })
-  vim.cmd("redraw")
+  vim.api.nvim__redraw({ win = vim.api.nvim_get_current_win(), valid = false, flush = true })
 end
 
 vim.keymap.set("n", "<C-d>", half_page_down, { desc = "Half-page down, padded at EOF" })

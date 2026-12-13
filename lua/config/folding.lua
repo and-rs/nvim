@@ -61,13 +61,14 @@ vim.api.nvim_create_autocmd("FileType", {
   pattern = "*",
   callback = function(event)
     local filetype = vim.bo[event.buf].filetype
+    local win = vim.wo[event.win]
     if treesitter.has_parser(filetype) then
-      vim.opt_local.foldmethod = "expr"
-      vim.wo.foldexpr = vim.treesitter.foldexpr
+      win.foldmethod = "expr"
+      win.foldexpr = vim.treesitter.foldexpr
       return
     end
-    vim.opt_local.foldmethod = "indent"
-    vim.opt_local.foldexpr = "0"
+    win.foldmethod = "indent"
+    win.foldexpr = "0"
   end,
 })
 

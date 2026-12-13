@@ -73,5 +73,5 @@ vim.opt.listchars = {
 -- per project shada
 local shada_dir = vim.fn.stdpath("state") .. "/shada/"
 vim.fs.mkdir(shada_dir, { parents = true })
-local project_id = vim.fn.sha256(vim.fn.getcwd()):sub(1, 8)
+local project_id = vim.fs.slug(vim.fn.getcwd(), { maxlen = 40 })
 vim.opt.shadafile = shada_dir .. project_id .. ".shada"

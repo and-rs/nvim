@@ -6,12 +6,7 @@ require("config.paging")
 require("config.music.filetypes")
 require("config.music.keymaps")
 
--- Force Neovim to use undercurls and underline colors in tmux
-vim.cmd("set shell=bash")
-vim.cmd([[
-  let &t_Cs = "\e[4:3m"
-  let &t_Ce = "\e[4:0m"
-]])
+vim.o.shell = "bash"
 
 -- 2nd
 require("config.highlights")

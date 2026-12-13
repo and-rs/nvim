@@ -1,48 +1,62 @@
 vim.pack.add({ "https://github.com/nvim-lualine/lualine.nvim" })
 
+local state = {}
+
+local function get_state()
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local base = vim.fn.fnamemodify(vim.fn.getcwd(), ":p")
+  local bufname = vim.api.nvim_buf_get_name(0)
+  local buftype = vim.bo.buftype
+  local total = vim.api.nvim_buf_line_count(0)
+  local key = table.concat({ base, bufname, buftype, cursor[1], cursor[2], total }, "\0")
+  if state.key == key then
+    return state
+  end
+  if base ~= "/" then
+    base = base:gsub("/+$", "")
+  end
+  local outside = false
+  if bufname ~= "" and buftype == "" then
+    local path = vim.fn.fnamemodify(bufname, ":p")
+    outside = path ~= base and (base == "/" or path:sub(1, #base + 1) ~= base .. "/")
+  end
+  state = {
+    key = key,
+    cwd = vim.fn.fnamemodify(base, ":~"),
+    outside = outside,
+    row = cursor[1],
+    col = vim.fn.charcol("."),
+    total = total,
+  }
+  return state
+end
+
 local function location()
-  local line = vim.fn.line(".")
-  local col = vim.fn.charcol(".")
+  local s = get_state()
   if vim.o.columns > 75 then
-    return line .. ":" .. col
+    return s.row .. ":" .. s.col
   else
     return ""
   end
 end
 
 local function is_outside_cwd()
-  local current_cwd = vim.fn.fnamemodify(vim.fn.getcwd(), ":p")
-  if current_cwd ~= "/" then
-    current_cwd = current_cwd:gsub("/+$", "")
-  end
-  local buffer_name = vim.api.nvim_buf_get_name(0)
-  if buffer_name ~= "" and vim.bo.buftype == "" then
-    local buffer_path = vim.fn.fnamemodify(buffer_name, ":p")
-    return buffer_path ~= current_cwd
-      and (current_cwd == "/" or buffer_path:sub(1, #current_cwd + 1) ~= current_cwd .. "/")
-  end
-  return false
+  return get_state().outside
 end
 
 local function cwd()
-  local current_cwd = vim.fn.fnamemodify(vim.fn.getcwd(), ":p")
-  if current_cwd ~= "/" then
-    current_cwd = current_cwd:gsub("/+$", "")
-  end
-  local display_cwd = vim.fn.fnamemodify(current_cwd, ":~")
-  return display_cwd
+  return get_state().cwd
 end
 
 local function progress()
-  local cur = vim.fn.line(".")
-  local total = vim.fn.line("$")
+  local s = get_state()
   if vim.o.columns > 75 then
-    if cur == 1 then
+    if s.row == 1 then
       return "Top"
-    elseif cur == total then
+    elseif s.row == s.total then
       return "Bot"
     else
-      return string.format("%2d%%%%", math.floor(cur / total * 100))
+      return string.format("%2d%%%%", math.floor(s.row / s.total * 100))
     end
   else
     return ""

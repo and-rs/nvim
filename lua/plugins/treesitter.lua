@@ -117,6 +117,8 @@ vim.schedule(function()
   })
 end)
 
-require("nvim-treesitter").install(parser_languages)
+vim.schedule(function()
+  require("nvim-treesitter").install(parser_languages)
+end)
 
 return M

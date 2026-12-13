@@ -3,15 +3,15 @@ vim.pack.add({
   { src = "https://github.com/mikavilpas/yazi.nvim" },
 })
 
-vim.g.loaded_netrwPlugin = 1
-
 local function dynamic_width()
   return math.min(100, vim.o.columns - 6)
 end
 
+local system = vim.async.wrap(3, vim.system)
+
 local function output(command)
-  local result = vim.system(command, { text = true }):wait(5000)
-  assert(result.code == 0, result.stderr or "Yazi opener timed out")
+  local result = system(command, { text = true, timeout = 5000 })
+  assert(result.code == 0, result.stderr ~= "" and result.stderr or "Yazi opener timed out")
   return vim.trim(result.stdout)
 end
 
@@ -61,53 +61,55 @@ local function opener_for(config, path, mime)
 end
 
 local function open_files(paths)
-  local ok, err = pcall(function()
-    local directory = vim.env.YAZI_CONFIG_HOME
-      or ((vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config")) .. "/yazi")
-    local config = require("vendor.tinytoml").parse(directory .. "/yazi.toml")
-    local editor_files = {}
-    for _, path in ipairs(paths) do
-      local mime = "folder/directory"
-      if vim.fn.isdirectory(path) == 0 then
-        mime = output({ "file", "--brief", "--mime-type", "--dereference", "--", path })
+  vim.async.run(function()
+    local ok, err = pcall(function()
+      local directory = vim.env.YAZI_CONFIG_HOME
+        or ((vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config")) .. "/yazi")
+      local config = require("vendor.tinytoml").parse(directory .. "/yazi.toml")
+      local editor_files = {}
+      for _, path in ipairs(paths) do
+        local mime = "folder/directory"
+        if vim.fn.isdirectory(path) == 0 then
+          mime = output({ "file", "--brief", "--mime-type", "--dereference", "--", path })
+        end
+        local opener = opener_for(config, path, mime)
+        if not opener then
+          editor_files[#editor_files + 1] = path
+        elseif opener.system then
+          local _, open_err = vim.ui.open(path)
+          assert(not open_err, open_err)
+        else
+          assert(not opener.block, "Use Shift+Enter for blocking openers: " .. opener.run)
+          -- Filenames remain shell arguments, not executable shell code.
+          local command = opener.run:gsub("%%([%%a-zA-Z])(%d*)", function(kind, index)
+            if kind == "%" then
+              return "%"
+            end
+            assert(kind == "s", "Use Shift+Enter for placeholder %" .. kind .. index)
+            if index == "" then
+              return '"$@"'
+            end
+            return '"${' .. index .. '}"'
+          end)
+          local args = { "sh", "-c", command, "yazi-opener", path }
+          vim.system(args, { text = true, detach = true }, function(result)
+            if result.code ~= 0 then
+              notify(result.stderr)
+            end
+          end)
+        end
       end
-      local opener = opener_for(config, path, mime)
-      if not opener then
-        editor_files[#editor_files + 1] = path
-      elseif opener.system then
-        local _, open_err = vim.ui.open(path)
-        assert(not open_err, open_err)
-      else
-        assert(not opener.block, "Use Shift+Enter for blocking openers: " .. opener.run)
-        -- Filenames remain shell arguments, not executable shell code.
-        local command = opener.run:gsub("%%([%%a-zA-Z])(%d*)", function(kind, index)
-          if kind == "%" then
-            return "%"
-          end
-          assert(kind == "s", "Use Shift+Enter for placeholder %" .. kind .. index)
-          if index == "" then
-            return '"$@"'
-          end
-          return '"${' .. index .. '}"'
-        end)
-        local args = { "sh", "-c", command, "yazi-opener", path }
-        vim.system(args, { text = true, detach = true }, function(result)
-          if result.code ~= 0 then
-            notify(result.stderr)
-          end
-        end)
+      local openers = require("yazi.openers")
+      if #editor_files == 1 then
+        openers.open_file(editor_files[1])
+      elseif #editor_files > 1 then
+        openers.open_multiple_files(editor_files)
       end
-    end
-    local openers = require("yazi.openers")
-    if #editor_files == 1 then
-      openers.open_file(editor_files[1])
-    elseif #editor_files > 1 then
-      openers.open_multiple_files(editor_files)
+    end)
+    if not ok then
+      notify(err)
     end
   end)
-  if not ok then
-    notify(err)
-  end
 end
 
 require("yazi").setup({

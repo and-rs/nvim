@@ -32,13 +32,14 @@ local plugin_count = function()
   return count
 end
 
-local version_output = vim.fn.execute("ver")
-local version_lines = vim.split(version_output, "\n", { trimempty = true })
-version_lines[#version_lines] = nil
-
+local v = vim.version()
 local prefixed_version = vim.tbl_map(function(line)
   return "│  " .. line
-end, version_lines)
+end, {
+  "NVIM " .. v.build,
+  "Build type: " .. (v.prerelease and "Debug" or "Release"),
+  jit and jit.version or _VERSION,
+})
 
 dashboard.section.header.val = vim.list_extend(prefixed_version, {
   "│",

@@ -1,8 +1,9 @@
 local group = vim.api.nvim_create_augroup("Ekhos", { clear = true })
 local warned = false
+local sysname = vim.uv.os_uname().sysname
+local sounds = vim.fn.stdpath("config") .. "/ekhos/zig-out/sounds/"
 
 local function player_command(path, volume)
-  local sysname = vim.uv.os_uname().sysname
   if sysname == "Linux" then
     return {
       "pw-play",
@@ -20,7 +21,7 @@ local function player_command(path, volume)
     }
   end
   if sysname == "Darwin" then
-    return { "afplay", "--volume",volume, path }
+    return { "afplay", "--volume", volume, path }
   end
   if sysname == "Windows_NT" then
     return {
@@ -34,9 +35,9 @@ local function player_command(path, volume)
   end
 end
 
-local probe = player_command("")
+local probe = player_command("", "2")
 if not probe then
-  vim.notify("Ekhos does not support " .. vim.uv.os_uname().sysname, vim.log.levels.WARN)
+  vim.notify("Ekhos does not support " .. sysname, vim.log.levels.WARN)
   return
 end
 if vim.fn.executable(probe[1]) ~= 1 then
@@ -47,16 +48,15 @@ end
 ---@param cue string
 ---@param volume string | nil
 local function play(cue, volume)
-  local path = vim.fn.stdpath("config") .. "/ekhos/zig-out/sounds/" .. cue .. ".wav"
-  local vol = volume or "2"
-  if vim.fn.filereadable(path) ~= 1 then
+  local path = sounds .. cue .. ".wav"
+  if not vim.uv.fs_stat(path) then
     if not warned then
       warned = true
       vim.notify("Ekhos sounds missing: run `just bootstrap`", vim.log.levels.WARN)
     end
     return
   end
-  vim.fn.jobstart(player_command(path, vol), { detach = true })
+  vim.system(player_command(path, volume or "2"), { detach = true })
 end
 
 local function is_visual(mode)
