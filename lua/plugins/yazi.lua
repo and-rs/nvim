@@ -11,6 +11,7 @@ local system = vim.async.wrap(3, vim.system)
 
 local function output(command)
   local result = system(command, { text = true, timeout = 5000 })
+  vim.async.await(vim.schedule)
   assert(result.code == 0, result.stderr ~= "" and result.stderr or "Yazi opener timed out")
   return vim.trim(result.stdout)
 end
