@@ -11,10 +11,6 @@ conform.formatters = {
     command = "xmlstarlet",
     args = { "format", "--indent-spaces", "2", "-o", "-" },
   },
-  gotmplfmt = {
-    command = "gotmplfmt",
-    stdin = true,
-  },
   biome = {
     command = "biome",
   },
@@ -61,7 +57,6 @@ conform.setup({
     htmldjango = { "djlint", "rustywind" },
     jinja = { "djlint", "rustywind" },
     j2 = { "sqlfluff" },
-    gotmpl = { "gotmplfmt" },
 
     ocaml = { "ocamlformat" },
     c = { "clang-format" },
