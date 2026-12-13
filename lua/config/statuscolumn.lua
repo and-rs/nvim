@@ -79,26 +79,12 @@ local function formats(width)
       .. side_border
       .. "%#) ",
     eob = eob_format(width, false),
+    eob_active = eob_format(width, true),
   }
 end
 
 local default_formats = formats(4)
 local window_formats = {}
-
-local function refresh_eob()
-  local cur = vim.api.nvim_get_current_win()
-  for win, f in pairs(window_formats) do
-    if vim.api.nvim_win_is_valid(win) then
-      local buf = vim.api.nvim_win_get_buf(win)
-      local active = win == cur
-        and vim.api.nvim_win_get_cursor(win)[1] == vim.api.nvim_buf_line_count(buf)
-      local eob = eob_format(f.width, active)
-      if eob ~= f.eob then
-        f.eob = eob
-      end
-    end
-  end
-end
 
 local function number_width(buf)
   return math.max(4, #tostring(vim.api.nvim_buf_line_count(buf)))
@@ -108,7 +94,7 @@ local function render()
   local f = window_formats[vim.g.statusline_winid] or default_formats
   local virtnum = vim.v.virtnum
   if virtnum < 0 then
-    return f.eob
+    return vim.v.relnum == 0 and f.eob_active or f.eob
   end
   if virtnum > 0 then
     return f.wrapped
@@ -190,7 +176,6 @@ vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "FileType", "WinEnter" 
 
     if not is_edit_window(buf, win) then
       clear_statuscolumn(win)
-      refresh_eob()
       return
     end
 
@@ -199,7 +184,6 @@ vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "FileType", "WinEnter" 
     vim.api.nvim_set_option_value("signcolumn", "yes:1", { win = win })
     set_formats(win, buf)
     update_eob_bar(buf)
-    refresh_eob()
   end,
 })
 
@@ -214,11 +198,5 @@ vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
         set_formats(win, event.buf)
       end
     end
-    refresh_eob()
   end,
-})
-
-vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI" }, {
-  group = statuscolumn_group,
-  callback = refresh_eob,
 })
