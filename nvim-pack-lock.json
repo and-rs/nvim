@@ -20,10 +20,6 @@
       "rev": "e53ebc7dbb1794c97788c85c7c6100c0403ff586",
       "src": "https://github.com/saghen/blink.lib"
     },
-    "codediff.nvim": {
-      "rev": "5e9cbc13c5b542813a43217cb2d8d4cd30854899",
-      "src": "https://github.com/esmuellert/codediff.nvim"
-    },
     "conform.nvim": {
       "rev": "a4938f667f36de219b97becb363c6d2296150ef2",
       "src": "https://github.com/stevearc/conform.nvim"
@@ -68,10 +64,6 @@
       "rev": "b66a8300762ba0ec34236c995f6d45031f9d089c",
       "src": "https://github.com/nvim-mini/mini.align"
     },
-    "nui.nvim": {
-      "rev": "de740991c12411b663994b2860f1a4fd0937c130",
-      "src": "https://github.com/MunifTanjim/nui.nvim"
-    },
     "nvim-lspconfig": {
       "rev": "06aa01dd2fbc5ae0b0da17789c04d1a2c793e731",
       "src": "https://github.com/neovim/nvim-lspconfig"
@@ -111,10 +103,6 @@
     "rustaceanvim": {
       "rev": "e4d88b13044dc23b37805a12a09a3f4125dc3641",
       "src": "https://github.com/mrcjkb/rustaceanvim"
-    },
-    "tmux.nvim": {
-      "rev": "ee875d76f2c06fa36ace1d0bc5fba470ccad80a0",
-      "src": "https://github.com/aserowy/tmux.nvim"
     },
     "tokyonight.nvim": {
       "rev": "d8e9ca64c0b8e574051f14bf1486ecd12b81de89",
