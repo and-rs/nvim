@@ -1,3 +1,24 @@
+vim.api.nvim_create_autocmd("PackChanged", {
+  callback = function(ev)
+    local name, kind = ev.data.spec.name, ev.data.kind
+    if name ~= "blink.cmp" or (kind ~= "install" and kind ~= "update") then return end
+
+    local build = vim.schedule_wrap(function()
+      if not ev.data.active then
+        vim.cmd.packadd({ "blink.cmp", bang = true })
+      end
+      require("blink.cmp").build()
+    end)
+
+    if vim.v.vim_did_enter == 0 then
+      -- Lockfile restoration can fire before blink.lib has loaded.
+      vim.api.nvim_create_autocmd("VimEnter", { once = true, callback = build })
+    else
+      build()
+    end
+  end,
+})
+
 vim.pack.add({ "https://github.com/saghen/blink.lib" })
 
 local function load(event)
@@ -15,7 +36,6 @@ local function load(event)
     return 2
   end
 
-  cmp.build():wait(600)
   cmp.setup({
     enabled = function()
       return vim.bo[0].filetype ~= "fzf"
@@ -117,6 +137,7 @@ local function load(event)
     },
 
     fuzzy = {
+      implementation = "prefer_rust",
       sorts = {
         function(a, b)
           if a.source_id ~= "lsp" or b.source_id ~= "lsp" then return end
