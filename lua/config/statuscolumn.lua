@@ -52,7 +52,7 @@ vim.api.nvim_create_autocmd({ "VimEnter", "ColorScheme" }, {
   end,
 })
 
-local side_border = "▐"
+local side_border = " "
 local bottom_border = "▔"
 
 local function eob_format(width, active)
