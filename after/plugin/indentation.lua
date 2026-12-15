@@ -1,6 +1,6 @@
 vim.api.nvim_create_autocmd("FileType", {
   group = vim.api.nvim_create_augroup("FiletypeIndentation", { clear = true }),
-  pattern = { "cpp", "nu", "qmljs", "rust" },
+  pattern = { "cpp", "nu", "qmljs", "rust", "c3" },
   callback = function(event)
     local bo = vim.bo[event.buf]
     bo.autoindent = false

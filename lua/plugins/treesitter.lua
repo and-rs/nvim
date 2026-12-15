@@ -16,6 +16,7 @@ vim.filetype.add({
   },
   filename = {
     [".env"] = "env",
+    ["project.json"] = "jsonc",
   },
   pattern = {
     ["%.env%.[%w_.-]+"] = "env",
@@ -30,14 +31,13 @@ vim.treesitter.query.add_directive("inject-tmpl-language!", function(_, _, sourc
   if type(source) ~= "number" then
     return
   end
-
   local filename = vim.api.nvim_buf_get_name(source):gsub("%.tmpl$", "")
   local filetype = vim.filetype.match({ filename = filename, buf = source })
   local language = filetype and vim.treesitter.language.get_lang(filetype)
   if language and language ~= "gotmpl" then
     metadata["injection.language"] = language
   end
-end)
+end, {})
 
 require("nvim-treesitter").setup({
   install_dir = vim.fn.stdpath("data") .. "/site",
@@ -47,6 +47,7 @@ require("nvim-treesitter").setup({
 })
 
 local parser_languages = {
+  "c3",
   "xml",
   "bicep",
   "rust",

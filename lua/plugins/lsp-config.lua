@@ -110,6 +110,12 @@ vim.lsp.config("qmlls", {
   end,
 })
 
+vim.lsp.config("c3ls", {
+  cmd = { "c3ls" },
+  filetypes = { "c3", "c3i", "c3t" },
+  root_markers = { "project.json", "manifest.json", ".git" },
+})
+
 local enabled_lsps = {
   "qmlls",
   -- js
@@ -136,6 +142,7 @@ local enabled_lsps = {
   "yamlls",
   "nil_ls",
   "lua_ls",
+  "c3ls",
   "ocamllsp",
   "ast_grep",
   "glsl_analyzer",
