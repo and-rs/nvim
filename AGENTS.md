@@ -1,6 +1,7 @@
 # Exoskeleton development guide
 
 Target this config's Neovim 0.13. Use the installed `:help` to check API signatures before adopting examples from older plugins or Neovim's development branch.
+- Use bob, like `bob run 0.13.0`
 
 ## Use native Neovim APIs
 

@@ -1,6 +1,5 @@
 vim.pack.add({
   "https://github.com/saghen/blink.cmp",
-  "https://github.com/j-hui/fidget.nvim",
   { src = "https://github.com/neovim/nvim-lspconfig" },
 })
 
