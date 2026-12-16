@@ -44,6 +44,7 @@ require("plugins.visual-whitespace")
 require("plugins.whichkey")
 require("plugins.yazi")
 require("plugins.treesitter")
+require("config.indentation")
 
 -- when I open nu term buffer in neovim
 vim.api.nvim_create_autocmd({ "FileType", "VimEnter" }, {

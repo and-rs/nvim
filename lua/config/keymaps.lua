@@ -68,11 +68,19 @@ map({ "c", "i", "t" }, "<C-j>", "<nop>")
 map({ "c", "i", "t" }, "<C-k>", "<nop>")
 
 -- terminal remaps
-map({ "c", "i", "t" }, "<C-e>", "<Home>")
+map({ "c", "i", "t" }, "<C-e>", "<End>")
 map({ "c", "i" }, "<C-a>", "<Home>")
-map({ "c", "i" }, "<C-d>", "<Del>")
-map({ "c", "i" }, "<C-f>", "<Right>")
-map({ "c", "i" }, "<C-b>", "<Left>")
+map("c", "<C-d>", "<Del>")
+map("c", "<C-f>", "<Right>")
+map("c", "<C-b>", "<Left>")
+
+map("i", "<C-f>", function()
+  local line = vim.api.nvim_get_current_line()
+  if vim.fn.col(".") <= #line and line:match("^%s*$") then
+    return "<End><C-f>"
+  end
+  return "<C-f>"
+end, "Reindent current line", { expr = true })
 
 -- keep cursor centered
 map("n", "J", "mzJ`z", "Move current line up")
