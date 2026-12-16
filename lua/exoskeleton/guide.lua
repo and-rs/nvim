@@ -2,6 +2,7 @@ local api = vim.api
 local run_request = require("exoskeleton.request").run
 local ui = require("exoskeleton.ui")
 local namespace = api.nvim_create_namespace("exoskeleton.guide")
+local group = api.nvim_create_augroup("ExoskeletonGuide", { clear = true })
 local guides = {}
 local M = {}
 
@@ -53,7 +54,7 @@ function M.dismiss()
 end
 
 api.nvim_create_autocmd("TabClosed", {
-  group = api.nvim_create_augroup("ExoskeletonGuide", { clear = true }),
+  group = group,
   callback = function()
     for tab in pairs(guides) do
       if not api.nvim_tabpage_is_valid(tab) then
@@ -153,6 +154,105 @@ local function load_position(guide, target)
   return mark_position(target)
 end
 
+local function panel_lines(index, count, pseudocode, width, tabstop)
+  local border = { "│ ", { "NormalFloat", "FloatBorder" } }
+  local background = { "", "NormalFloat" }
+  local title = ("▸ Guide %d/%d"):format(index, count)
+  local lines = { { border, { title, { "NormalFloat", "Title" } }, background } }
+  local border_width = vim.fn.strdisplaywidth(border[1])
+  local body_width = math.max(1, width - border_width)
+
+  for _, line in ipairs(vim.split(pseudocode, "\n", { plain = true })) do
+    local chunks = {}
+    local used = 0
+
+    local function finish_row()
+      lines[#lines + 1] = { border, { table.concat(chunks), "NormalFloat" }, background }
+      chunks = {}
+      used = 0
+    end
+
+    for gap, word in line:gmatch("([ \t]*)([^ \t]*)") do
+      if word == "" then
+        break
+      end
+
+      local padding = 0
+      for char in gap:gmatch(".") do
+        local column = border_width + used + padding
+        padding = padding + (char == "\t" and tabstop - column % tabstop or 1)
+      end
+
+      local word_width = vim.fn.strdisplaywidth(word)
+      if used > 0 and used + padding + word_width > body_width then
+        finish_row()
+        padding = 0
+      end
+      padding = math.min(padding, math.max(0, body_width - word_width))
+      if padding > 0 then
+        chunks[#chunks + 1] = (" "):rep(padding)
+        used = used + padding
+      end
+
+      -- Only split a word when it cannot fit on a row by itself.
+      local parts = word_width > body_width and vim.fn.split(word, [[\zs]]) or { word }
+      for _, part in ipairs(parts) do
+        local cells = vim.fn.strdisplaywidth(part)
+        if used > 0 and used + cells > body_width then
+          finish_row()
+        end
+        chunks[#chunks + 1] = part
+        used = used + cells
+      end
+    end
+    finish_row()
+  end
+  return lines
+end
+
+local function refresh_panel(guide)
+  local display = guide.display
+  if not display or not api.nvim_buf_is_loaded(display.buf) then
+    return
+  end
+
+  -- Virtual lines belong to the buffer. Fit the panel in every split showing it.
+  local width = math.huge
+  for _, win in ipairs(vim.fn.win_findbuf(display.buf)) do
+    width = math.min(width, api.nvim_win_get_width(win))
+  end
+  if width == math.huge or width == display.width then
+    return
+  end
+
+  local position = mark_position(display)
+  if not position then
+    return
+  end
+  local pseudocode = guide.steps[guide.index].pseudocode
+  api.nvim_buf_set_extmark(display.buf, namespace, position[1], position[2], {
+    id = display.mark,
+    virt_lines = panel_lines(
+      guide.index,
+      #guide.steps,
+      pseudocode,
+      width,
+      vim.bo[display.buf].tabstop
+    ),
+    virt_lines_leftcol = true,
+  })
+  display.width = width
+end
+
+api.nvim_create_autocmd({ "BufWinEnter", "WinEnter", "WinResized" }, {
+  group = group,
+  callback = function()
+    for _, guide in pairs(guides) do
+      refresh_panel(guide)
+    end
+  end,
+})
+
 local function show_step(guide, index)
   local step = guide.steps[index]
   local target = step.target or guide.origin
@@ -185,20 +285,12 @@ local function show_step(guide, index)
   close_syntax(guide)
   clear_mark(guide.display)
 
-  local title = ("▸ Guide %d/%d"):format(index, #guide.steps)
-  local lines = { { { title, "Title" } } }
-  for _, line in ipairs(vim.split(step.pseudocode, "\n", { plain = true })) do
-    lines[#lines + 1] = { { "│ ", "Title" }, { line, "Normal" } }
-  end
   guide.display = {
     buf = buf,
-    mark = api.nvim_buf_set_extmark(buf, namespace, row, 0, {
-      virt_lines = lines,
-      virt_lines_leftcol = true,
-      virt_lines_overflow = "wrap",
-    }),
+    mark = api.nvim_buf_set_extmark(buf, namespace, row, 0, {}),
   }
   guide.index = index
+  refresh_panel(guide)
   api.nvim_win_set_cursor(win, { row + 1, 0 })
   vim.cmd.normal({ args = { "zvzz" }, bang = true })
   return true
