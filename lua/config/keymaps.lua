@@ -39,20 +39,20 @@ map("n", "]q", "<cmd>cnext<CR>", "Next quickfix item")
 map("n", "[q", "<cmd>cprev<CR>", "Prev quickfix item")
 
 -- better up and down
-map(
-  { "n", "x" },
-  "j",
-  'v:count || mode(1)[0:1] == "no" ? "j" : "gj"',
-  "Move down",
-  { expr = true, silent = true }
-)
-map(
-  { "n", "x" },
-  "k",
-  'v:count || mode(1)[0:1] == "no" ? "k" : "gk"',
-  "Move up",
-  { expr = true, silent = true }
-)
+-- map(
+--   { "n", "x" },
+--   "j",
+--   'v:count || mode(1)[0:1] == "no" ? "j" : "gj"',
+--   "Move down",
+--   { expr = true, silent = true }
+-- )
+-- map(
+--   { "n", "x" },
+--   "k",
+--   'v:count || mode(1)[0:1] == "no" ? "k" : "gk"',
+--   "Move up",
+--   { expr = true, silent = true }
+-- )
 
 -- move lines up, down, right, left
 map("v", "J", ":m '>+1<CR>gv=gv", "Move line down", { silent = true })

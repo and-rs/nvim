@@ -1,4 +1,5 @@
 local color = require("config.coloring")
+local is_edit_window = require("config.edit_window")
 local statuscolumn_group = vim.api.nvim_create_augroup("StatusColumn", { clear = true })
 local eob_ns = vim.api.nvim_create_namespace("statuscolumn_eob")
 vim.opt.cursorline = true
@@ -143,25 +144,6 @@ local function clear_statuscolumn(win)
   end
   vim.api.nvim_set_option_value("relativenumber", false, { win = win })
   window_formats[win] = nil
-end
-
-local function is_edit_window(buf, win)
-  if not vim.api.nvim_buf_is_valid(buf) or not vim.api.nvim_win_is_valid(win) then
-    return false
-  end
-  if vim.fn.win_gettype(win) ~= "" then
-    return false
-  end
-  if vim.api.nvim_win_get_config(win).relative ~= "" then
-    return false
-  end
-  if vim.wo[win].diff or vim.wo[win].previewwindow then
-    return false
-  end
-  if vim.bo[buf].buftype ~= "" then
-    return false
-  end
-  return true
 end
 
 vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "FileType", "WinEnter" }, {
