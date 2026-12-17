@@ -5,7 +5,10 @@ local prose_wrap = false
 
 conform.formatters = {
   nufmt = {
-    prepend_args = { "--config", vim.fn.stdpath("config") .. "/nufmt.nuon" },
+    prepend_args = function(_, ctx)
+      local config = vim.fs.find("nufmt.nuon", { path = ctx.dirname, upward = true })[1]
+      return config and { "--config", config } or {}
+    end,
   },
   xmlstarlet = {
     command = "xmlstarlet",
