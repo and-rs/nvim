@@ -11,19 +11,13 @@ end, { desc = "Show Exoskeleton activity and recent outcomes" })
 api.nvim_create_user_command("ExoskeletonAsk", function(opts)
   local buf = api.nvim_get_current_buf()
   require("exoskeleton.ask").command(buf, project_directory(buf), opts)
-end, { nargs = "*", range = true, desc = "Ask OpenCode about your code" })
+end, { nargs = "*", range = true, desc = "Ask about code or find source locations" })
 
 vim.keymap.set("n", "<leader>aa", "<cmd>ExoskeletonAsk<CR>", { desc = "Ask Exoskeleton" })
 vim.keymap.set("x", "<leader>aa", function()
   local buf = api.nvim_get_current_buf()
   require("exoskeleton.ask").visual(buf, project_directory(buf))
 end, { desc = "Ask Exoskeleton about selection" })
-
-api.nvim_create_user_command("ExoskeletonFind", function(opts)
-  require("exoskeleton.find")(project_directory(api.nvim_get_current_buf()), opts.args)
-end, { nargs = "*", desc = "Find source locations with OpenCode" })
-
-vim.keymap.set("n", "<leader>af", "<cmd>ExoskeletonFind<CR>", { desc = "Find with Exoskeleton" })
 
 api.nvim_create_user_command("ExoskeletonGuide", function(opts)
   local buf = api.nvim_get_current_buf()
