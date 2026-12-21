@@ -11,9 +11,14 @@ end
 local p = theme.palette
 
 local function apply()
+  color.set("LspReferenceTarget", { link = "Visual" })
+
   if not theme.sourced then
     return
   end
+
+  local light = vim.o.background == "light"
+  local visual_bg = light and p.surface3 or color.get("Visual").bg
 
   ---@type table<string, vim.api.keyset.highlight>
   local specs = {
@@ -134,13 +139,13 @@ local function apply()
     },
 
     Visual = {
-      fg = color.adjust_hex(p.blue, 1.1),
-      bg = color.get("Visual").bg,
-      bold = true
+      fg = light and p.fg or color.adjust_hex(p.blue, 1.1),
+      bg = visual_bg,
+      bold = true,
     },
     VisualNonText = {
       fg = p.surface4,
-      bg = color.get("Visual").bg,
+      bg = visual_bg,
     },
   }
 

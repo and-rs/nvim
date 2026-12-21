@@ -4,6 +4,11 @@ local ui = require("exoskeleton.ui")
 local namespace = api.nvim_create_namespace("exoskeleton.guide")
 local group = api.nvim_create_augroup("ExoskeletonGuide", { clear = true })
 local guides = {}
+local step_labels = {
+  context = "CONTEXT — NO EDIT",
+  edit = "EDIT REQUIRED",
+  check = "CHECK — NO EDIT",
+}
 local M = {}
 
 local function notify(message, level)
@@ -90,13 +95,18 @@ local function parse_steps(events, cwd, origin)
   for index, step in ipairs(steps) do
     if
       type(step) ~= "table"
-      or type(step.pseudocode) ~= "string"
-      or vim.trim(step.pseudocode) == ""
-      or type(step.syntax) ~= "string"
-      or vim.trim(step.syntax) == ""
+      or type(step.why) ~= "string"
+      or vim.trim(step.why) == ""
+      or type(step.action) ~= "string"
+      or vim.trim(step.action) == ""
     then
-      return nil, ("Guide step %d is missing pseudocode or a syntax example."):format(index)
+      return nil, ("Guide step %d needs a reason and instructions or a note."):format(index)
     end
+    if not step_labels[step.kind] then
+      return nil, ("Guide step %d needs a kind: context, edit, or check."):format(index)
+    end
+    -- An unusable optional example should not prevent showing the hint.
+    step.syntax = type(step.syntax) == "string" and vim.trim(step.syntax) or nil
     local location = step.location
     if location ~= nil and location ~= vim.NIL then
       if
@@ -154,7 +164,7 @@ local function load_position(guide, target)
   return mark_position(target)
 end
 
-local function panel_lines(index, count, pseudocode, width, tabstop)
+local function panel_lines(index, count, text, width, tabstop)
   local border = { "│ ", { "NormalFloat", "FloatBorder" } }
   local background = { "", "NormalFloat" }
   local title = ("▸ Guide %d/%d"):format(index, count)
@@ -162,7 +172,7 @@ local function panel_lines(index, count, pseudocode, width, tabstop)
   local border_width = vim.fn.strdisplaywidth(border[1])
   local body_width = math.max(1, width - border_width)
 
-  for _, line in ipairs(vim.split(pseudocode, "\n", { plain = true })) do
+  for _, line in ipairs(vim.split(text, "\n", { plain = true })) do
     local chunks = {}
     local used = 0
 
@@ -229,16 +239,15 @@ local function refresh_panel(guide)
   if not position then
     return
   end
-  local pseudocode = guide.steps[guide.index].pseudocode
+  local step = guide.steps[guide.index]
+  local text = ("%s: %s\nWhy: %s"):format(
+    step_labels[step.kind],
+    vim.trim(step.action),
+    vim.trim(step.why)
+  )
   api.nvim_buf_set_extmark(display.buf, namespace, position[1], position[2], {
     id = display.mark,
-    virt_lines = panel_lines(
-      guide.index,
-      #guide.steps,
-      pseudocode,
-      width,
-      vim.bo[display.buf].tabstop
-    ),
+    virt_lines = panel_lines(guide.index, #guide.steps, text, width, vim.bo[display.buf].tabstop),
     virt_lines_leftcol = true,
   })
   display.width = width
@@ -331,8 +340,12 @@ function M.syntax()
     notify("Open the first step with <leader>an.")
     return
   end
-  close_syntax(guide)
   local example = guide.steps[guide.index].syntax
+  if not example or example == "" then
+    notify("No syntax example for this step.")
+    return
+  end
+  close_syntax(guide)
   local _, win =
     vim.lsp.util.open_floating_preview(vim.split(example, "\n", { plain = true }), "markdown", {
       border = "rounded",
@@ -368,17 +381,59 @@ function M.start(buf, cwd, query)
     guides[tab] = guide
 
     local prompt = [[
-Coach the user through writing their own code. Give one to six small, ordered
-steps, each with short pseudocode in plain language and a tiny separate syntax
-example using unrelated names or values. Never write the user's implementation.
-Use the editor's language when known; otherwise infer it from the goal.
-Read the relevant project files to find where each step belongs. Include the
-project-relative file path and one-based line number of an existing source line
-near the intended edit. For new files or steps without an existing location, set
-location to null to use the starting line. Do not invent files or line numbers.
-Return only JSON of the form
-{"steps":[{"pseudocode":"…","syntax":"…","location":{"file":"src/example.lua","line":12}}]}.
-The syntax string may use Markdown fences with escaped newlines.
+Read the relevant code, tests, or docs. Help the user take the first small step
+they can do and check themselves. Give one to six steps in the order they can
+do them. State what is already done and what is still missing. If you cannot
+identify a needed edit from the evidence, give a concrete check instead of a guess.
+
+Each step has a kind, an action, and a why:
+- context: State useful background or what the code already does. No task or edit.
+- edit: Start with the exact spot, then say what to add, replace, or remove.
+  Name the function and quote a short piece of the existing line or block the
+  user can find. Say where any new variable goes, what it holds, and where it
+  is used. If a value comes from a choice in the code, give the value for each
+  relevant case, including the fallback, and explain why it makes sense there.
+  Show the exact short fragment for a one-line change when it helps. Say "use
+  false here" for a value; say "return false" only to exit the function.
+  Keep existing calls and arguments unless the edit requires changing them.
+  Give one edit at a time; keep lines together if they must change together.
+- check: Name one command or thing to inspect and what result to look for.
+  Verify a command against the current task runner or docs before naming it.
+  Do not ask for a source edit or claim a result you did not observe.
+- why: Give the concrete effect of the step in a short sentence.
+
+Use everyday words and short sentences. Use the names that appear in the code,
+and keep those same names across steps. Say "case" instead of "arm," and name
+each function instead of referring to "the handlers." Explain what each value
+the user must work with holds in that step, even if it is already in the code.
+For a number, say what it measures and give its units if known. For true or
+false, say what happens or does not happen. Quote identifiers as plain text.
+Match this level of detail, using these examples only as style references:
+- Instead of "bind the payload," say "In Message(text), text is the message
+  string inside Message. Use text here."
+- Instead of "return a boolean from each branch," say "In show_file, return true
+  if you showed the file. If the file is missing, return false because you did
+  not show it. Both paths answer the same question: did you show the file?"
+
+Before sending, check the steps against the code and against one another. Keep
+the same names and meanings for values. Introduce a new name before using it.
+Make sure no step says to both keep and change the same behavior, and no check
+expects behavior the preceding edits do not provide. Say plainly when a change
+covers only part of the goal.
+
+Use plain text in action and why. Show the exact name, literal, or operator to
+type when the instruction would otherwise be ambiguous. Leave the user to put
+the change together. Use the optional syntax field only for a small example of
+an unfamiliar language feature separate from the user's solution. Only that
+field may use Markdown fences.
+
+Use location to open the existing project-relative file and one-based line
+where the user should act or look. Use null when the starting line is a better
+fit. Do not invent locations.
+
+Return only JSON: {"steps":[{"kind":"edit","why":"…","action":"…","location":null}]}.
+A location, when present, is {"file":"path/to/existing/file","line":12}.
+Include "syntax" as a string only when an example helps.
 
 ]] .. ("Editor file: %s\nEditor line: %d\nFiletype: %s\nGoal: %s"):format(
       filename,
