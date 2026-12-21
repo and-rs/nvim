@@ -3,16 +3,6 @@ local request = require("exoskeleton.request")
 local ui = require("exoskeleton.ui")
 local conversations = {}
 
-local instructions = [[
-Explain when the user asks for an explanation. Search the project when that helps.
-When the user wants to jump to source locations, call quickfix-locations with up to
-eight relevant locations and a short reason for each. Correct rejected locations and
-retry. Send an empty list if there are no matches. For a lookup alone, the tool result
-is the answer; do not send a prose recap. If the user also wants an explanation, send
-it as text alongside the locations.
-
-]]
-
 local function append(buf, text)
   if not api.nvim_buf_is_loaded(buf) then
     return
@@ -30,6 +20,14 @@ local function start_answer(conversation, cwd, tab, question)
     vim.bo[buf].filetype = "markdown"
     vim.bo[buf].modifiable = false
     vim.b[buf].exoskeleton_cwd = cwd
+    api.nvim_create_autocmd("BufWinEnter", {
+      buffer = buf,
+      callback = function()
+        vim.wo[0][0].conceallevel = 2
+        vim.wo[0][0].concealcursor = "nc"
+        vim.opt_local.winhighlight:append({ ["@markup.raw.markdown_inline"] = "String" })
+      end,
+    })
     conversation.buf = buf
   elseif not api.nvim_buf_is_loaded(buf) then
     vim.fn.bufload(buf)
@@ -111,7 +109,7 @@ local function run(cwd, tab, question, context)
   end
 
   conversation.running = true
-  request.run("Ask", cwd, instructions .. "Question: " .. question .. context, function(_, failure)
+  request.run("Ask", cwd, "Question: " .. question .. context, function(_, failure)
     conversation.running = false
     if failure then
       if answer and api.nvim_tabpage_is_valid(tab) then

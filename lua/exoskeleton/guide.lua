@@ -380,62 +380,7 @@ function M.start(buf, cwd, query)
     }
     guides[tab] = guide
 
-    local prompt = [[
-Read the relevant code, tests, or docs. Help the user take the first small step
-they can do and check themselves. Give one to six steps in the order they can
-do them. State what is already done and what is still missing. If you cannot
-identify a needed edit from the evidence, give a concrete check instead of a guess.
-
-Each step has a kind, an action, and a why:
-- context: State useful background or what the code already does. No task or edit.
-- edit: Start with the exact spot, then say what to add, replace, or remove.
-  Name the function and quote a short piece of the existing line or block the
-  user can find. Say where any new variable goes, what it holds, and where it
-  is used. If a value comes from a choice in the code, give the value for each
-  relevant case, including the fallback, and explain why it makes sense there.
-  Show the exact short fragment for a one-line change when it helps. Say "use
-  false here" for a value; say "return false" only to exit the function.
-  Keep existing calls and arguments unless the edit requires changing them.
-  Give one edit at a time; keep lines together if they must change together.
-- check: Name one command or thing to inspect and what result to look for.
-  Verify a command against the current task runner or docs before naming it.
-  Do not ask for a source edit or claim a result you did not observe.
-- why: Give the concrete effect of the step in a short sentence.
-
-Use everyday words and short sentences. Use the names that appear in the code,
-and keep those same names across steps. Say "case" instead of "arm," and name
-each function instead of referring to "the handlers." Explain what each value
-the user must work with holds in that step, even if it is already in the code.
-For a number, say what it measures and give its units if known. For true or
-false, say what happens or does not happen. Quote identifiers as plain text.
-Match this level of detail, using these examples only as style references:
-- Instead of "bind the payload," say "In Message(text), text is the message
-  string inside Message. Use text here."
-- Instead of "return a boolean from each branch," say "In show_file, return true
-  if you showed the file. If the file is missing, return false because you did
-  not show it. Both paths answer the same question: did you show the file?"
-
-Before sending, check the steps against the code and against one another. Keep
-the same names and meanings for values. Introduce a new name before using it.
-Make sure no step says to both keep and change the same behavior, and no check
-expects behavior the preceding edits do not provide. Say plainly when a change
-covers only part of the goal.
-
-Use plain text in action and why. Show the exact name, literal, or operator to
-type when the instruction would otherwise be ambiguous. Leave the user to put
-the change together. Use the optional syntax field only for a small example of
-an unfamiliar language feature separate from the user's solution. Only that
-field may use Markdown fences.
-
-Use location to open the existing project-relative file and one-based line
-where the user should act or look. Use null when the starting line is a better
-fit. Do not invent locations.
-
-Return only JSON: {"steps":[{"kind":"edit","why":"…","action":"…","location":null}]}.
-A location, when present, is {"file":"path/to/existing/file","line":12}.
-Include "syntax" as a string only when an example helps.
-
-]] .. ("Editor file: %s\nEditor line: %d\nFiletype: %s\nGoal: %s"):format(
+    local prompt = ("Editor file: %s\nEditor line: %d\nFiletype: %s\nGoal: %s"):format(
       filename,
       row,
       filetype,

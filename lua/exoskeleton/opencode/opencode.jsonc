@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["./plugins/exoskeleton", "{env:EXOSKELETON_QUICKFIX_PLUGIN}"],
+  "compaction": { "auto": false },
+  "snapshots": false,
+  "policies": [
+    { "action": "tool.use", "resource": "*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "glob:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "grep:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "websearch:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "webfetch:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "quickfix-locations:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "*:.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "*:.env.*", "effect": "deny" },
+    { "action": "tool.use", "resource": "*:*/.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "*:*/.env.*", "effect": "deny" },
+    { "action": "mcp.use", "resource": "*", "effect": "deny" },
+    { "action": "skill.use", "resource": "*", "effect": "deny" }
+  ]
+}

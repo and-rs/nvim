@@ -1,4 +1,5 @@
 local ui = require("exoskeleton.ui")
+local opencode = require("exoskeleton.opencode")
 local active = {}
 local latest = {}
 local M = {}
@@ -27,38 +28,6 @@ function M.status()
     end
   end
   vim.api.nvim_echo({ { table.concat(lines, "\n") } }, true, {})
-end
-
-local function command(session)
-  local command = { "opencode", "run", "--agent", "exoskeleton", "--format", "json", "--archived" }
-  if session then
-    vim.list_extend(command, { "--session", session })
-  end
-  return command
-end
-
-local function decode(line)
-  local ok, event = pcall(vim.json.decode, line)
-  if not ok or type(event) ~= "table" then
-    return
-  end
-  local part = event.part
-  if event.type == "error" then
-    local message = event.error
-    if type(message) == "table" then
-      message = message.message or (type(message.data) == "table" and message.data.message)
-    end
-    return nil, type(message) == "string" and message or "OpenCode reported an error."
-  elseif event.type == "text" then
-    if type(part) ~= "table" or type(part.text) ~= "string" then
-      return
-    end
-  elseif event.type == "tool_use" then
-    if type(part) ~= "table" or type(part.state) ~= "table" then
-      return
-    end
-  end
-  return event
 end
 
 function M.run(feature, cwd, prompt, done, opts)
@@ -113,10 +82,13 @@ function M.run(feature, cwd, prompt, done, opts)
   end
 
   local events = {}
-  local pending = ""
   local failure
 
-  local function deliver()
+  local function deliver(transport_failure)
+    if not active[state] then
+      return
+    end
+    failure = failure or transport_failure
     local response
     if not failure then
       report("Processing the response…")
@@ -132,80 +104,34 @@ function M.run(feature, cwd, prompt, done, opts)
     end
   end
 
-  local function record(line)
-    local event, err = decode(line)
-    if err then
-      failure = err
-    elseif event then
-      if event.type == "step_start" then
-        report("OpenCode is working…")
-      elseif event.type == "tool_use" then
-        local tool = event.part.tool
-        if tool == "read" or tool == "glob" or tool == "grep" then
-          report("Reading or searching project files…")
-        else
-          report("Processing tool results…")
-        end
-      elseif event.type == "text" then
-        report("Receiving the reply…")
-      end
-      if opts.on_event then
-        local ok, err = pcall(opts.on_event, event)
-        if not ok then
-          failure = "Could not display the response: " .. tostring(err)
-        end
-      else
-        events[#events + 1] = event
-      end
-    end
-  end
-
-  local function stdout(err, chunk)
+  local function record(event)
     if not active[state] then
       return
     end
-    failure = err or failure
-    if chunk then
-      local lines = vim.split(pending .. chunk, "\n", { plain = true })
-      pending = table.remove(lines)
-      for _, line in ipairs(lines) do
-        record(line)
+    if event.type == "step_start" then
+      report("OpenCode is working…")
+    elseif event.type == "tool_use" then
+      local tool = event.part.tool
+      report((tool == "read" or tool == "glob" or tool == "grep")
+        and "Reading or searching project files…" or "Processing tool results…")
+    elseif event.type == "text" then
+      report("Receiving the reply…")
+    end
+    if opts.on_event then
+      local ok, err = pcall(opts.on_event, event)
+      if not ok then
+        failure = "Could not display the response: " .. tostring(err)
       end
+    else
+      events[#events + 1] = event
     end
   end
 
-  local function finish(result)
-    if not active[state] then
-      return
-    end
-    if pending ~= "" then
-      record(pending)
-    end
-    if result.code == 124 then
-      failure = "OpenCode timed out after 2 minutes."
-    elseif not failure and result.code ~= 0 then
-      local stderr = vim.trim(result.stderr or "")
-      failure = stderr ~= "" and stderr or "OpenCode exited with code " .. result.code .. "."
-    end
-    deliver()
-  end
-
-  local started, process = pcall(vim.system, command(opts.session), {
-    cwd = cwd,
-    stdin = prompt,
-    text = true,
-    timeout = 120000,
-    stdout = vim.schedule_wrap(stdout),
-  }, vim.schedule_wrap(finish))
-  if not started then
-    failure = "Could not start OpenCode: " .. tostring(process)
-    deliver()
-    return
-  end
+  local cancel = opencode.run(cwd, "Mode: " .. feature .. "\n\n" .. prompt, opts.session, record, deliver)
   return function()
     if active[state] then
       settle("Request cancelled.", "Cancelled")
-      process:close()
+      cancel()
     end
   end
 end
