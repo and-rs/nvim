@@ -87,7 +87,13 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
   pattern = "*",
   callback = function(event)
     if should_persist_view(event.buf) then
+      -- Generated views clear these local overrides while restoring the viewport.
+      local options = vim.wo[event.win][0]
+      local scrolloff = options.scrolloff
+      local sidescrolloff = options.sidescrolloff
       vim.cmd("silent! loadview")
+      options.scrolloff = scrolloff
+      options.sidescrolloff = sidescrolloff
     end
   end,
 })
