@@ -20,7 +20,7 @@ function M.run(cwd, prompt, session, record, done)
   local password = vim.base64.encode(assert(vim.uv.random(32)))
   local config_home = vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config")
   local server, stream, url, finished, on_exit
-  local tool_names = {}
+  local quickfix_calls = {}
 
   local function stop()
     if finished then
@@ -40,7 +40,7 @@ function M.run(cwd, prompt, session, record, done)
       if on_exit then
         vim.api.nvim_del_autocmd(on_exit)
       end
-      done(failure)
+      done(failure, session)
     end
   end
 
@@ -75,6 +75,7 @@ function M.run(cwd, prompt, session, record, done)
 
   local function submit()
     local path = "/api/session/" .. session
+    -- Require the plugin to be loaded before forwarding editor text.
     request(path .. "/command", "POST", { name = "exoskeleton-request", text = prompt })
   end
 
@@ -116,18 +117,18 @@ function M.run(cwd, prompt, session, record, done)
       return
     end
     if event.type == "session.step.started" then
-      record({ type = "step_start", sessionID = session })
+      record({ type = "step_start" })
     elseif event.type == "session.text.ended" then
-      record({ type = "text", sessionID = session, part = { text = data.text } })
+      record({ type = "text", text = data.text })
     elseif event.type == "session.tool.input.started" then
-      tool_names[data.id] = data.name
-      record({ type = "tool_use", sessionID = session, part = { tool = data.name, state = {} } })
-    elseif event.type == "session.tool.success" and tool_names[data.id] == "quickfix-locations" then
+      if data.name == "quickfix-locations" then
+        quickfix_calls[data.id] = true
+      end
+      record({ type = "tool_start", tool = data.name })
+    elseif event.type == "session.tool.success" and quickfix_calls[data.id] then
       for _, content in ipairs(data.content) do
         if content.type == "text" then
-          record({ type = "tool_use", sessionID = session, part = {
-            tool = "quickfix-locations", state = { status = "completed", output = content.text },
-          } })
+          record({ type = "quickfix", output = content.text })
         end
       end
     elseif event.type == "session.execution.failed" or event.type == "session.execution.interrupted" then

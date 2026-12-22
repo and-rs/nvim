@@ -56,7 +56,7 @@ local function open_chat(transcript, draft)
   if draft_win == -1 then
     draft_win = api.nvim_open_win(draft, false, { win = history_win, split = "below", height = 4 })
     vim.wo[draft_win].winfixheight = true
-    vim.wo[draft_win].winbar = " Message · Ctrl-S send · q hide"
+    vim.wo[draft_win].winbar = "Messages · <C-s> send · q hide"
   end
   for _, win in ipairs({ history_win, draft_win }) do
     vim.wo[win].wrap = true
@@ -119,28 +119,21 @@ end
 local function run(conversation, cwd, question, context)
   local tab = api.nvim_get_current_tabpage()
   local transcript = conversation.transcript
-  local session = conversation.session
   local answer, entries
 
   local function record(event)
-    if type(event.sessionID) == "string" then
-      session = event.sessionID
-    end
-    if event.type == "text" and vim.trim(event.part.text) ~= "" then
+    if event.type == "text" and vim.trim(event.text) ~= "" then
       answer = true
-      append(transcript, event.part.text)
-    elseif event.type == "tool_use" and event.part.tool == "quickfix-locations" then
-      local state = event.part.state
-      if state.status == "completed" then
-        local ok, payload = pcall(vim.json.decode, state.output)
-        if ok and type(payload) == "table" and vim.islist(payload.entries) then
-          entries = payload.entries
-        end
+      append(transcript, event.text)
+    elseif event.type == "quickfix" then
+      local ok, payload = pcall(vim.json.decode, event.output)
+      if ok and type(payload) == "table" and vim.islist(payload.entries) then
+        entries = payload.entries
       end
     end
   end
 
-  local function finish(_, failure)
+  local function finish(_, failure, session)
     conversation.running = false
     if not failure then
       conversation.session = session
@@ -163,7 +156,7 @@ local function run(conversation, cwd, question, context)
   conversation.running = true
   append(transcript, "## You\n\n" .. question .. "\n\n## Exoskeleton\n")
   local prompt = "Question: " .. question .. (context or "")
-  request.run("Ask", cwd, prompt, finish, { session = session, on_event = record })
+  request.run("Ask", cwd, prompt, finish, { session = conversation.session, on_event = record })
 end
 
 local function source_context(buf, selection)
@@ -213,7 +206,7 @@ local function ask(buf, cwd, question, selection)
       callback = function()
         vim.wo[0][0].conceallevel = 2
         vim.wo[0][0].concealcursor = "nc"
-        vim.opt_local.winhighlight:append({ ["@markup.raw.markdown_inline"] = "String" })
+        vim.opt_local.winhighlight:append("@markup.raw.markdown_inline:String")
       end,
     })
     conversation.transcript = transcript

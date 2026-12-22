@@ -69,14 +69,8 @@ api.nvim_create_autocmd("TabClosed", {
   end,
 })
 
-local function parse_steps(events, cwd, origin)
-  local parts = {}
-  for _, event in ipairs(events) do
-    if event.type == "text" then
-      parts[#parts + 1] = event.part.text
-    end
-  end
-  local text = vim.trim(table.concat(parts))
+local function parse_steps(response, cwd, origin)
+  local text = vim.trim(response)
   if text == "" then
     return nil, "OpenCode returned no guide text."
   end
@@ -93,20 +87,20 @@ local function parse_steps(events, cwd, origin)
   local origin_path = api.nvim_buf_is_valid(origin.buf)
     and vim.uv.fs_realpath(api.nvim_buf_get_name(origin.buf))
   for index, step in ipairs(steps) do
-    if
-      type(step) ~= "table"
-      or type(step.why) ~= "string"
-      or vim.trim(step.why) == ""
-      or type(step.action) ~= "string"
-      or vim.trim(step.action) == ""
-    then
+    if type(step) ~= "table" or type(step.why) ~= "string" or type(step.action) ~= "string" then
+      return nil, ("Guide step %d needs a reason and instructions or a note."):format(index)
+    end
+    step.why = vim.trim(step.why)
+    step.action = vim.trim(step.action)
+    if step.why == "" or step.action == "" then
       return nil, ("Guide step %d needs a reason and instructions or a note."):format(index)
     end
     if not step_labels[step.kind] then
       return nil, ("Guide step %d needs a kind: context, edit, or check."):format(index)
     end
     -- An unusable optional example should not prevent showing the hint.
-    step.syntax = type(step.syntax) == "string" and vim.trim(step.syntax) or nil
+    local syntax = type(step.syntax) == "string" and vim.trim(step.syntax) or ""
+    step.syntax = syntax ~= "" and syntax or nil
     local location = step.location
     if location ~= nil and location ~= vim.NIL then
       if
@@ -240,11 +234,7 @@ local function refresh_panel(guide)
     return
   end
   local step = guide.steps[guide.index]
-  local text = ("%s: %s\nWhy: %s"):format(
-    step_labels[step.kind],
-    vim.trim(step.action),
-    vim.trim(step.why)
-  )
+  local text = ("%s: %s\nWhy: %s"):format(step_labels[step.kind], step.action, step.why)
   api.nvim_buf_set_extmark(display.buf, namespace, position[1], position[2], {
     id = display.mark,
     virt_lines = panel_lines(guide.index, #guide.steps, text, width, vim.bo[display.buf].tabstop),
@@ -341,7 +331,7 @@ function M.syntax()
     return
   end
   local example = guide.steps[guide.index].syntax
-  if not example or example == "" then
+  if not example then
     notify("No syntax example for this step.")
     return
   end
@@ -386,13 +376,13 @@ function M.start(buf, cwd, query)
       filetype,
       goal
     )
-    guide.cancel = run_request("Guide", cwd, prompt, function(events, failure)
+    guide.cancel = run_request("Guide", cwd, prompt, function(response, failure)
       guide.cancel = nil
       if guides[tab] ~= guide then
         return
       end
-      if events then
-        guide.steps, failure = parse_steps(events, cwd, guide.origin)
+      if response then
+        guide.steps, failure = parse_steps(response, cwd, guide.origin)
       end
       if not guide.steps then
         dismiss(tab)

@@ -81,10 +81,10 @@ function M.run(feature, cwd, prompt, done, opts)
     end
   end
 
-  local events = {}
+  local text = not opts.on_event and {}
   local failure
 
-  local function deliver(transport_failure)
+  local function deliver(transport_failure, session)
     if not active[state] then
       return
     end
@@ -92,9 +92,10 @@ function M.run(feature, cwd, prompt, done, opts)
     local response
     if not failure then
       report("Processing the response…")
-      response = events
+      response = text and table.concat(text) or nil
     end
-    local ok, message, response_error = pcall(done, response, failure)
+    local ok, message, response_error =
+      pcall(done, response, failure, not failure and session or nil)
     if not ok then
       settle("Could not process the response: " .. tostring(message), "Failed")
     elseif failure or response_error then
@@ -110,10 +111,15 @@ function M.run(feature, cwd, prompt, done, opts)
     end
     if event.type == "step_start" then
       report("OpenCode is working…")
-    elseif event.type == "tool_use" then
-      local tool = event.part.tool
-      report((tool == "read" or tool == "glob" or tool == "grep")
-        and "Reading or searching project files…" or "Processing tool results…")
+    elseif event.type == "tool_start" then
+      local tool = event.tool
+      if tool == "read" or tool == "glob" or tool == "grep" then
+        report("Reading or searching project files…")
+      else
+        report("Processing tool results…")
+      end
+    elseif event.type == "quickfix" then
+      report("Processing tool results…")
     elseif event.type == "text" then
       report("Receiving the reply…")
     end
@@ -122,12 +128,13 @@ function M.run(feature, cwd, prompt, done, opts)
       if not ok then
         failure = "Could not display the response: " .. tostring(err)
       end
-    else
-      events[#events + 1] = event
+    elseif event.type == "text" then
+      text[#text + 1] = event.text
     end
   end
 
-  local cancel = opencode.run(cwd, "Mode: " .. feature .. "\n\n" .. prompt, opts.session, record, deliver)
+  local cancel =
+    opencode.run(cwd, "Mode: " .. feature .. "\n\n" .. prompt, opts.session, record, deliver)
   return function()
     if active[state] then
       settle("Request cancelled.", "Cancelled")
