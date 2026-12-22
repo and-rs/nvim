@@ -2,7 +2,7 @@
 require("config.settings")
 require("config.theme")
 require("config.keymaps")
-require("config.zellij")
+require("config.pane_navigation")
 require("config.paging")
 require("config.music.filetypes")
 require("config.music.keymaps")

@@ -1,25 +1,33 @@
-local zellij = vim.fn.exepath("zellij")
-local directions = { h = "left", j = "down", k = "up", l = "right" }
+local tmux = vim.fn.exepath("tmux")
+local directions = {
+    h = { label = "left", flag = "-L", edge = "pane_at_left" },
+    j = { label = "down", flag = "-D", edge = "pane_at_bottom" },
+    k = { label = "up", flag = "-U", edge = "pane_at_top" },
+    l = { label = "right", flag = "-R", edge = "pane_at_right" },
+}
 
-local function in_zellij()
-    return zellij ~= "" and vim.env.ZELLIJ ~= nil
-end
-
-local function action(...)
-    if in_zellij() then
-        vim.system({ zellij, "action", ... }, { text = true })
+local function pane_action(action, direction, skip_if)
+    local pane = vim.env.TMUX_PANE
+    if tmux == "" or not vim.env.TMUX or not pane or not pane:match("^%%%d+$") then
+        return
     end
+    local command = ("%s -t %s %s"):format(action, pane, directions[direction].flag)
+    vim.system({ tmux, "if-shell", "-F", "-t", pane, "#{" .. skip_if .. "}", "", command }, {
+        cwd = vim.fn.getcwd(),
+    })
 end
 
 local function has_neighbor(direction)
     local current = vim.api.nvim_get_current_win()
-    local row, col = unpack(vim.api.nvim_win_get_position(current))
+    local position = vim.api.nvim_win_get_position(current)
+    local row, col = position[1], position[2]
     local width = vim.api.nvim_win_get_width(current)
     local height = vim.api.nvim_win_get_height(current)
 
     for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
         if win ~= current and vim.api.nvim_win_get_config(win).relative == "" then
-            local other_row, other_col = unpack(vim.api.nvim_win_get_position(win))
+            local other_position = vim.api.nvim_win_get_position(win)
+            local other_row, other_col = other_position[1], other_position[2]
             local other_width = vim.api.nvim_win_get_width(win)
             local other_height = vim.api.nvim_win_get_height(win)
             local rows_overlap = other_row < row + height and row < other_row + other_height
@@ -42,16 +50,14 @@ local function navigate(direction)
     if vim.fn.getcmdwintype() ~= "" then
         return
     end
-    if vim.api.nvim_win_get_config(0).relative ~= "" then
-        action("move-focus", directions[direction])
-        return
-    end
-
     local current = vim.api.nvim_get_current_win()
-    vim.cmd("wincmd " .. direction)
-    if vim.api.nvim_get_current_win() == current then
-        action("move-focus", directions[direction])
+    if vim.api.nvim_win_get_config(current).relative == "" then
+        vim.cmd("wincmd " .. direction)
+        if vim.api.nvim_get_current_win() ~= current then
+            return
+        end
     end
+    pane_action("select-pane", direction, directions[direction].edge)
 end
 
 local function resize(direction)
@@ -59,15 +65,15 @@ local function resize(direction)
         local axis = (direction == "h" or direction == "l") and "vertical " or ""
         vim.cmd(axis .. "resize +1")
     else
-        action("resize", "increase", directions[direction])
+        pane_action("resize-pane", direction, "window_zoomed_flag")
     end
 end
 
 for _, direction in ipairs({ "h", "j", "k", "l" }) do
     vim.keymap.set("n", "<C-" .. direction .. ">", function()
         navigate(direction)
-    end, { desc = "Move focus " .. directions[direction] })
+    end, { desc = "Move focus " .. directions[direction].label })
     vim.keymap.set("n", "<A-" .. direction .. ">", function()
         resize(direction)
-    end, { desc = "Resize " .. directions[direction] })
+    end, { desc = "Resize " .. directions[direction].label })
 end
