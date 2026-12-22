@@ -158,6 +158,9 @@ vim.api.nvim_create_autocmd({ "BufEnter", "BufWinEnter", "FileType", "WinEnter" 
 
     if not is_edit_window(buf, win) then
       clear_statuscolumn(win)
+      if vim.bo[buf].buftype ~= "" then
+        update_eob_bar(buf)
+      end
       return
     end
 
