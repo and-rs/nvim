@@ -1,6 +1,7 @@
 local M = {}
 local source = vim.fs.abspath(debug.getinfo(1, "S").source:sub(2))
 local profile = vim.fs.joinpath(vim.fs.dirname(source), "opencode")
+local tool_events = { ["quickfix-locations"] = "quickfix", ["submit-guide"] = "guide" }
 
 local function lines(callback)
   local pending = ""
@@ -20,7 +21,7 @@ function M.run(cwd, prompt, session, record, done)
   local password = vim.base64.encode(assert(vim.uv.random(32)))
   local config_home = vim.env.XDG_CONFIG_HOME or vim.fn.expand("~/.config")
   local server, stream, url, finished, on_exit
-  local quickfix_calls = {}
+  local result_calls = {}
 
   local function stop()
     if finished then
@@ -121,14 +122,14 @@ function M.run(cwd, prompt, session, record, done)
     elseif event.type == "session.text.ended" then
       record({ type = "text", text = data.text })
     elseif event.type == "session.tool.input.started" then
-      if data.name == "quickfix-locations" then
-        quickfix_calls[data.id] = true
-      end
+      result_calls[data.id] = tool_events[data.name]
       record({ type = "tool_start", tool = data.name })
-    elseif event.type == "session.tool.success" and quickfix_calls[data.id] then
+    elseif event.type == "session.tool.success" and result_calls[data.id] then
+      local result_type = result_calls[data.id]
+      result_calls[data.id] = nil
       for _, content in ipairs(data.content) do
         if content.type == "text" then
-          record({ type = "quickfix", output = content.text })
+          record({ type = result_type, output = content.text })
         end
       end
     elseif event.type == "session.execution.failed" or event.type == "session.execution.interrupted" then

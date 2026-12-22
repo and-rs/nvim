@@ -11,6 +11,7 @@
     { "action": "tool.use", "resource": "websearch:*", "effect": "allow" },
     { "action": "tool.use", "resource": "webfetch:*", "effect": "allow" },
     { "action": "tool.use", "resource": "quickfix-locations:*", "effect": "allow" },
+    { "action": "tool.use", "resource": "submit-guide:*", "effect": "allow" },
     { "action": "tool.use", "resource": "*:.env", "effect": "deny" },
     { "action": "tool.use", "resource": "*:.env.*", "effect": "deny" },
     { "action": "tool.use", "resource": "*:*/.env", "effect": "deny" },

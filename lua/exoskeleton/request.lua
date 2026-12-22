@@ -31,7 +31,6 @@ function M.status()
 end
 
 function M.run(feature, cwd, prompt, done, opts)
-  opts = opts or {}
   local state = {
     feature = feature,
     cwd = cwd,
@@ -81,7 +80,6 @@ function M.run(feature, cwd, prompt, done, opts)
     end
   end
 
-  local text = not opts.on_event and {}
   local failure
 
   local function deliver(transport_failure, session)
@@ -89,13 +87,10 @@ function M.run(feature, cwd, prompt, done, opts)
       return
     end
     failure = failure or transport_failure
-    local response
     if not failure then
       report("Processing the response…")
-      response = text and table.concat(text) or nil
     end
-    local ok, message, response_error =
-      pcall(done, response, failure, not failure and session or nil)
+    local ok, message, response_error = pcall(done, failure, not failure and session or nil)
     if not ok then
       settle("Could not process the response: " .. tostring(message), "Failed")
     elseif failure or response_error then
@@ -118,18 +113,14 @@ function M.run(feature, cwd, prompt, done, opts)
       else
         report("Processing tool results…")
       end
-    elseif event.type == "quickfix" then
+    elseif event.type == "quickfix" or event.type == "guide" then
       report("Processing tool results…")
     elseif event.type == "text" then
       report("Receiving the reply…")
     end
-    if opts.on_event then
-      local ok, err = pcall(opts.on_event, event)
-      if not ok then
-        failure = "Could not display the response: " .. tostring(err)
-      end
-    elseif event.type == "text" then
-      text[#text + 1] = event.text
+    local ok, err = pcall(opts.on_event, event)
+    if not ok then
+      failure = "Could not process the response: " .. tostring(err)
     end
   end
 

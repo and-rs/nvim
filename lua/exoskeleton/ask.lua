@@ -133,7 +133,7 @@ local function run(conversation, cwd, question, context)
     end
   end
 
-  local function finish(_, failure, session)
+  local function finish(failure, session)
     conversation.running = false
     if not failure then
       conversation.session = session

@@ -69,68 +69,22 @@ api.nvim_create_autocmd("TabClosed", {
   end,
 })
 
-local function parse_steps(response, cwd, origin)
-  local text = vim.trim(response)
-  if text == "" then
-    return nil, "OpenCode returned no guide text."
-  end
-  text = text:match("^```[^\n]*\n(.-)\n```$") or text
-  local ok, payload = pcall(vim.json.decode, text)
-  if not ok then
-    return nil, "OpenCode returned invalid guide JSON."
-  end
-  local steps = type(payload) == "table" and payload.steps
-  if not vim.islist(steps) or #steps == 0 or #steps > 6 then
-    return nil, "The guide must contain between one and six steps."
-  end
+local function attach_targets(guide, cwd)
   local root = vim.uv.fs_realpath(cwd)
-  local origin_path = api.nvim_buf_is_valid(origin.buf)
-    and vim.uv.fs_realpath(api.nvim_buf_get_name(origin.buf))
-  for index, step in ipairs(steps) do
-    if type(step) ~= "table" or type(step.why) ~= "string" or type(step.action) ~= "string" then
-      return nil, ("Guide step %d needs a reason and instructions or a note."):format(index)
-    end
-    step.why = vim.trim(step.why)
-    step.action = vim.trim(step.action)
-    if step.why == "" or step.action == "" then
-      return nil, ("Guide step %d needs a reason and instructions or a note."):format(index)
-    end
-    if not step_labels[step.kind] then
-      return nil, ("Guide step %d needs a kind: context, edit, or check."):format(index)
-    end
-    -- An unusable optional example should not prevent showing the hint.
-    local syntax = type(step.syntax) == "string" and vim.trim(step.syntax) or ""
-    step.syntax = syntax ~= "" and syntax or nil
+  local origin = guide.origin.buf
+  local origin_path = api.nvim_buf_is_valid(origin)
+    and vim.uv.fs_realpath(api.nvim_buf_get_name(origin))
+  for _, step in ipairs(guide.steps) do
     local location = step.location
-    if location ~= nil and location ~= vim.NIL then
-      if
-        type(location) ~= "table"
-        or type(location.file) ~= "string"
-        or location.file == ""
-        or location.file:find("%c")
-        or location.file:sub(1, 1) == "/"
-        or type(location.line) ~= "number"
-        or location.line < 1
-        or location.line % 1 ~= 0
-      then
-        return nil,
-          ("Guide step %d needs a project-relative file and a positive line number."):format(index)
-      end
+    if root and location ~= vim.NIL then
       local path = vim.uv.fs_realpath(vim.fs.joinpath(cwd, location.file))
       local stat = path and vim.uv.fs_stat(path)
-      if not root or not stat or stat.type ~= "file" or not vim.fs.relpath(root, path) then
-        return nil, ("Guide step %d does not point to an existing project file."):format(index)
+      if stat and stat.type == "file" and vim.fs.relpath(root, path) then
+        local buf = path == origin_path and origin or vim.fn.bufadd(path)
+        step.target = { buf = buf, line = location.line }
       end
-      step.path = path
     end
   end
-  for _, step in ipairs(steps) do
-    if step.path then
-      local buf = step.path == origin_path and origin.buf or vim.fn.bufadd(step.path)
-      step.target = { buf = buf, line = step.location.line }
-    end
-  end
-  return steps
 end
 
 local function anchor_steps(guide, buf)
@@ -254,13 +208,13 @@ api.nvim_create_autocmd({ "BufWinEnter", "WinEnter", "WinResized" }, {
 
 local function show_step(guide, index)
   local step = guide.steps[index]
-  local target = step.target or guide.origin
   local win = api.nvim_get_current_win()
-  local position = load_position(guide, target)
-  if not position and step.target then
+  local target = step.target
+  local position = target and load_position(guide, target)
+  if not position then
     target = guide.origin
     position = load_position(guide, target)
-    if position then
+    if position and step.location ~= vim.NIL then
       notify(
         "Step " .. index .. " location unavailable; showing it at the start.",
         vim.log.levels.WARN
@@ -376,18 +330,27 @@ function M.start(buf, cwd, query)
       filetype,
       goal
     )
-    guide.cancel = run_request("Guide", cwd, prompt, function(response, failure)
+    local steps
+    local function record(event)
+      if event.type == "guide" and not steps then
+        local ok, payload = pcall(vim.json.decode, event.output)
+        if ok and type(payload) == "table" and vim.islist(payload.steps) and #payload.steps > 0 then
+          steps = payload.steps
+        end
+      end
+    end
+
+    guide.cancel = run_request("Guide", cwd, prompt, function(failure)
       guide.cancel = nil
       if guides[tab] ~= guide then
         return
       end
-      if response then
-        guide.steps, failure = parse_steps(response, cwd, guide.origin)
-      end
-      if not guide.steps then
+      if failure or not steps then
         dismiss(tab)
-        return nil, failure
+        return nil, failure or "OpenCode finished without submitting a guide."
       end
+      guide.steps = steps
+      attach_targets(guide, cwd)
       anchor_steps(guide)
       if
         api.nvim_get_current_win() == win
@@ -398,7 +361,7 @@ function M.start(buf, cwd, query)
         return ("Step 1 of %d is ready."):format(#guide.steps)
       end
       return "Guide ready. Open the first step with <leader>an."
-    end)
+    end, { on_event = record })
   end)
 end
 
