@@ -15,6 +15,7 @@ vim.filetype.add({
     tmpl = "gotmpl",
   },
   filename = {
+    ["dainemo.conf"] = "tmux",
     [".env"] = "env",
     ["project.json"] = "jsonc",
   },
