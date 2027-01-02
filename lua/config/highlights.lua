@@ -12,6 +12,7 @@ local p = theme.palette
 
 local function apply()
   color.set("LspReferenceTarget", { link = "Visual" })
+  color.set("WinBarNC", { link = "WinBar" })
 
   if not theme.sourced then
     return
@@ -22,6 +23,18 @@ local function apply()
 
   ---@type table<string, vim.api.keyset.highlight>
   local specs = {
+    BreadcrumbExtension = { fg = p.cyan },
+    BreadcrumbFunction = { fg = p.blue },
+    BreadcrumbMember = { fg = p.cyan },
+    BreadcrumbMethod = { fg = p.magenta },
+    BreadcrumbScope = { fg = p.green },
+    BreadcrumbType = { fg = p.yellow },
+    BreadcrumbUnknown = { fg = p.surface5 },
+    BreadcrumbValue = { fg = p.red },
+    NamuPickerBorder = { fg = p.surface5 },
+    NamuCurrentItem = { bg = p.surface2 },
+    NamuFilter = { fg = p.blue },
+    NamuMatch = { fg = p.cyan },
     DiagnosticUnnecessary = { underline = true },
     DiagnosticUnderlineError = { underline = false, undercurl = true },
     DiagnosticVirtualTextInfo = {

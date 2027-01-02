@@ -160,7 +160,7 @@ vim.lsp.config.biome = {
 vim.lsp.config("tailwindcss", require("lsp.tailwind"))
 
 vim.lsp.config.nil_ls = {
-  settings = { ["nil"] = { nix = { flake = { autoArchive = true } } } },
+  settings = { ["nil"] = { nix = { flake = { autoArchive = false } } } },
 }
 
 vim.lsp.config.zls = {

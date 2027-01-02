@@ -64,6 +64,10 @@
       "rev": "b66a8300762ba0ec34236c995f6d45031f9d089c",
       "src": "https://github.com/nvim-mini/mini.align"
     },
+    "namu.nvim": {
+      "rev": "041e205395026ce212a2bb029fcca064a3343aa0",
+      "src": "https://github.com/bassamsdata/namu.nvim"
+    },
     "nvim-lspconfig": {
       "rev": "e9e80b9682822afeadcc25d4aa44b574bddcf975",
       "src": "https://github.com/neovim/nvim-lspconfig"
